@@ -65,13 +65,13 @@ ${button(awardsUrl, 'Add an award')}
 
     case 'no_awards_2':
       return build(
-        `Would you like us to add ${agency}'s awards?`,
+        `${agency} has no awards on Kudos yet`,
         manage,
         `<p>${b} still has no awards on Kudos, so there's nothing to show on your profile or website yet.</p>
-<p>If you're short on time, reply with a photo of a certificate or a link to a post, and we'll add it for you. Older awards are welcome too.</p>
-${button(awardsUrl, 'Or add one yourself')}
+<p>Adding one is a short form: the award's name, who gave it to you, and a link or photo. Awards from previous years count too.</p>
+${button(awardsUrl, 'Add an award')}
 <p>This is our last reminder about adding a first award.</p>`,
-        `${agency} still has no awards on Kudos, so there's nothing to show on your profile or website yet.\n\nIf you're short on time, reply with a photo of a certificate or a link to a post, and we'll add it for you. Older awards are welcome too.\n\nOr add one yourself: ${awardsUrl}\n\nThis is our last reminder about adding a first award.`,
+        `${agency} still has no awards on Kudos, so there's nothing to show on your profile or website yet.\n\nAdding one is a short form: the award's name, who gave it to you, and a link or photo. Awards from previous years count too.\n\nAdd an award: ${awardsUrl}\n\nThis is our last reminder about adding a first award.`,
       );
 
     case 'no_widget': {
@@ -115,9 +115,8 @@ ${button(ACCOUNT, 'Open your Kudos account')}
         manage,
         `<p>It's been a year since ${b}'s Kudos profile was last added to.</p>
 <p>If you've received an award or recognition since then, add it now so your profile and website stay current.</p>
-${button(awardsUrl, 'Add an award')}
-<p>Prefer us to do it? Reply with a photo or a link and we'll add it for you.</p>`,
-        `It's been a year since ${agency}'s Kudos profile was last added to.\n\nIf you've received an award or recognition since then, add it now so your profile and website stay current.\n\nAdd an award: ${awardsUrl}\n\nPrefer us to do it? Reply with a photo or a link and we'll add it for you.`,
+${button(awardsUrl, 'Add an award')}`,
+        `It's been a year since ${agency}'s Kudos profile was last added to.\n\nIf you've received an award or recognition since then, add it now so your profile and website stay current.\n\nAdd an award: ${awardsUrl}`,
       );
   }
   throw new Error(`Unknown email kind: ${d.kind}`);
