@@ -1,6 +1,7 @@
 import { notFound, permanentRedirect } from 'next/navigation';
 import { getAward, getAwards, claimUrl, PAID_TIER_NAME, formatDate, websiteHref, DISCLAIMER, issuerLabel, isAggregatorAward } from '../../../../lib/data';
 import { AwardRow, AggregatorBadge } from '../../../components';
+import Visit from '../../../visit';
 import { getPostEmbed } from '../../../../lib/embed';
 
 export const revalidate = 600;
@@ -74,6 +75,7 @@ export default async function AwardPage({ params }) {
 
   return (
     <>
+      <Visit agentId={award.agent_id} awardId={award.award_id} />
       <section className="page-hero">
         <div className="wrap">
           <p className="eyebrow">🏆 Award &amp; Recognition</p>

@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation';
 import { getAgent, getAwards, groupByAgent, claimUrl, PAID_TIER_NAME, websiteHref, DISCLAIMER } from '../../../../lib/data';
 import { AwardRow, Logo } from '../../../components';
+import Visit from '../../../visit';
 
 export const revalidate = 600;
 
@@ -36,6 +37,7 @@ export default async function AgentPage({ params }) {
 
   return (
     <>
+      <Visit agentId={agent.visible[0].agent_id} />
       <section className="page-hero">
         <div className="wrap">
           <p className="eyebrow">Agent profile</p>

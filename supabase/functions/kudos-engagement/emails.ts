@@ -7,6 +7,7 @@ const ACCOUNT = `${SITE}/account`;
 export type Due = {
   account_id: string; kind: string; period: string; email: string; agency: string | null; embed_key: string | null;
   is_pro: boolean; awards: number; views: number; clicks: number; new_awards: number; month_label: string; blocked_domain: string | null;
+  profile_visits: number; award_visits: number;
 };
 export type Email = { subject: string; html: string; text: string };
 
@@ -105,6 +106,8 @@ ${button(ACCOUNT, 'Preview your widget')}
     case 'monthly': {
       const rows: [string, number][] = [];
       if (d.views > 0) rows.push(['Widget views', d.views], ['Clicks on your awards', d.clicks]);
+      if (d.profile_visits > 0) rows.push(['Visits to your Kudos profile', d.profile_visits]);
+      if (d.award_visits > 0) rows.push(['Visits to your award pages', d.award_visits]);
       if (d.new_awards > 0) rows.push(['New awards on Kudos', d.new_awards]);
       const more = !d.is_pro && d.awards > 3;
       const proUrl = `${ACCOUNT}?tab=plan`;
@@ -116,9 +119,9 @@ ${button(ACCOUNT, 'Preview your widget')}
           .map(([l, n]) => `<tr><td style="border-bottom:1px solid #eee;color:#6b7280;">${l}</td><td style="border-bottom:1px solid #eee;font-weight:bold;text-align:right;">${n.toLocaleString('en-AU')}</td></tr>`)
           .join('')}</table>
 ${more ? `<p>Your widget shows 3 of your ${d.awards} awards. <a href="${proUrl}" style="color:#b45309;">Kudos Pro</a> shows all of them.</p>` : ''}
-${button(ACCOUNT, 'Open your Kudos account')}
+${button(`${ACCOUNT}?tab=share`, 'Share your awards')}
 <p>Won something recently? <a href="${awardsUrl}" style="color:#b45309;">Add it to your profile</a>.</p>`,
-        `Here's how ${agency} did on Kudos in ${d.month_label}:\n\n${rows.map(([l, n]) => `${l}: ${n.toLocaleString('en-AU')}`).join('\n')}\n${more ? `\nYour widget shows 3 of your ${d.awards} awards. Kudos Pro shows all of them: ${proUrl}\n` : ''}\nOpen your Kudos account: ${ACCOUNT}\nWon something recently? Add it: ${awardsUrl}`,
+        `Here's how ${agency} did on Kudos in ${d.month_label}:\n\n${rows.map(([l, n]) => `${l}: ${n.toLocaleString('en-AU')}`).join('\n')}\n${more ? `\nYour widget shows 3 of your ${d.awards} awards. Kudos Pro shows all of them: ${proUrl}\n` : ''}\nShare your awards: ${ACCOUNT}?tab=share\nWon something recently? Add it: ${awardsUrl}`,
       );
     }
 
@@ -139,6 +142,7 @@ ${button(awardsUrl, 'Add an award')}`,
 const base = {
   account_id: '', period: '', email: '', agency: 'Example Education', embed_key: 'kd_example12345',
   is_pro: false, awards: 0, views: 0, clicks: 0, new_awards: 0, month_label: 'December 2026', blocked_domain: null,
+  profile_visits: 0, award_visits: 0,
 };
 export const SAMPLES: Due[] = [
   { ...base, kind: 'no_agency', agency: null },
@@ -146,6 +150,6 @@ export const SAMPLES: Due[] = [
   { ...base, kind: 'no_awards_2' },
   { ...base, kind: 'no_widget', awards: 4 },
   { ...base, kind: 'widget_blocked', awards: 4, blocked_domain: 'example.com' },
-  { ...base, kind: 'monthly', awards: 7, views: 1240, clicks: 38, new_awards: 1 },
+  { ...base, kind: 'monthly', awards: 7, views: 1240, clicks: 38, new_awards: 1, profile_visits: 86, award_visits: 41 },
   { ...base, kind: 'yearly', awards: 4 },
 ];

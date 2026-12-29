@@ -441,7 +441,7 @@ function Pending({ sb, account, setAccount }) {
 function Dashboard({ sb, account, setAccount, siteUrl, awardFormUrl, billing, previewPlan }) {
   const params = typeof window === 'undefined' ? new URLSearchParams() : new URLSearchParams(window.location.search);
   const upgraded = params.get('upgraded') === '1';
-  const [tab, setTab] = useState(upgraded ? 'plan' : ['awards', 'team', 'plan'].includes(params.get('tab')) ? params.get('tab') : 'widget');
+  const [tab, setTab] = useState(upgraded ? 'plan' : ['awards', 'share', 'team', 'plan'].includes(params.get('tab')) ? params.get('tab') : 'widget');
 
   // After Stripe Checkout the webhook switches the plan; refresh until it shows (up to ~30s).
   useEffect(() => {
@@ -475,14 +475,18 @@ function Dashboard({ sb, account, setAccount, siteUrl, awardFormUrl, billing, pr
     <>
       <div className="acct-sub">
         <span className={`acct-plan ${isPro ? 'pro' : ''}`}>{isPro ? 'Kudos Pro' : 'Free plan'}</span>
-        <a href={`${siteUrl}/agent/${agent.slug}`} target="_blank" rel="noopener" className="small">
-          View your Kudos profile ↗
-        </a>
+        {/* The public profile page only exists once there's an award on it. */}
+        {awards?.length > 0 && (
+          <a href={`${siteUrl}/agent/${agent.slug}`} target="_blank" rel="noopener" className="small">
+            View your Kudos profile ↗
+          </a>
+        )}
       </div>
       <nav className="tabs acct-tabs">
         {[
           ['widget', 'Website widget'],
           ['awards', `Awards${awards ? ` (${awards.length})` : ''}`],
+          ['share', 'Share'],
           ['team', 'Team'],
           ['plan', 'Plan']
         ].map(([id, label]) => (
@@ -506,6 +510,8 @@ function Dashboard({ sb, account, setAccount, siteUrl, awardFormUrl, billing, pr
           agent={agent}
           awardFormUrl={awardFormUrl}
         />
+      ) : tab === 'share' ? (
+        <ShareTab awards={awards} agent={agent} isPro={isPro} siteUrl={siteUrl} onAdd={() => setTab('awards')} />
       ) : tab === 'team' ? (
         <TeamTab sb={sb} agent={agent} onLeft={setAccount} />
       ) : (
@@ -854,6 +860,91 @@ function AwardsTab({ sb, embed, setEmbed, isPro, awards, agent, awardFormUrl }) 
       <p className="small muted" style={{ marginTop: 16 }}>
         New awards are checked by AgentBee before they appear, usually within a day.
       </p>
+    </div>
+  );
+}
+
+// Copy-link and social buttons for the agency's public profile and each award page.
+function ShareTab({ awards, agent, isPro, siteUrl, onAdd }) {
+  if (!awards) return <p className="muted">Loading…</p>;
+  if (!awards.length) {
+    return (
+      <div className="acct-card">
+        <h3 style={{ marginTop: 0 }}>Share your awards</h3>
+        <p className="muted">Once your first award is on Kudos, you can share your profile and each award from here.</p>
+        <button className="btn btn-gold" onClick={onAdd}>
+          Add your first award
+        </button>
+      </div>
+    );
+  }
+  return (
+    <div className="acct-card">
+      <h3 style={{ marginTop: 0 }}>Your Kudos profile</h3>
+      <p className="muted small">
+        {isPro || awards.length <= FREE_CAP ? 'Shows all your awards.' : `Shows your latest ${FREE_CAP} awards.`} Use the
+        link in your Instagram or LinkedIn bio, or your email signature.
+      </p>
+      <ShareLinks
+        url={`${siteUrl}/agent/${agent.slug}`}
+        text={`See ${agent.name.trim()}'s awards and recognition on Kudos by AgentBee`}
+        label="your profile"
+        showUrl
+      />
+
+      <h3 style={{ marginTop: 28 }}>Share one award</h3>
+      <ul className="acct-awards acct-share-list">
+        {awards.map((a) => (
+          <li key={a.award_id}>
+            <div>
+              <a href={`${siteUrl}/award/${a.award_slug}`} target="_blank" rel="noopener">
+                <strong>{a.award_title}</strong>
+              </a>
+              <div className="muted small">
+                {a.issuer_name}
+                {a.issuer_type === 'aggregator' ? ' (agent aggregator)' : ''}
+                {a.award_date ? ` · ${a.award_date.slice(0, 4)}` : ''}
+              </div>
+            </div>
+            <ShareLinks
+              url={`${siteUrl}/award/${a.award_slug}`}
+              text={`${agent.name.trim()} received ${a.award_title}${a.issuer_name ? ` from ${a.issuer_name}` : ''}`}
+              label={a.award_title}
+            />
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function ShareLinks({ url, text, label, showUrl }) {
+  const [copied, setCopied] = useState(false);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      window.prompt('Copy this link:', url);
+    }
+  };
+  const u = encodeURIComponent(url);
+  return (
+    <div className="acct-share">
+      {showUrl && <code className="acct-share-url">{url.replace('https://', '')}</code>}
+      <button className="btn btn-blue" onClick={copy} aria-label={`Copy link to ${label}`}>
+        {copied ? 'Copied' : 'Copy link'}
+      </button>
+      {[
+        ['LinkedIn', `https://www.linkedin.com/sharing/share-offsite/?url=${u}`],
+        ['Facebook', `https://www.facebook.com/sharer/sharer.php?u=${u}`],
+        ['WhatsApp', `https://wa.me/?text=${encodeURIComponent(`${text}: ${url}`)}`]
+      ].map(([name, href]) => (
+        <a key={name} className="btn btn-ghost" href={href} target="_blank" rel="noopener" aria-label={`Share ${label} on ${name}`}>
+          {name}
+        </a>
+      ))}
     </div>
   );
 }
