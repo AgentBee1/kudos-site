@@ -800,6 +800,26 @@ function AwardsTab({ sb, embed, setEmbed, isPro, awards, agent, awardFormUrl }) 
   };
 
   const addUrl = `${awardFormUrl}${awardFormUrl.includes('?') ? '&' : '?'}business=${encodeURIComponent(agent.name)}`;
+  const addButton = (
+    <a className="btn btn-gold" href={addUrl} target="_blank" rel="noopener">
+      + Add an award
+    </a>
+  );
+  // Free agencies only have something to choose once they have more awards than the widget shows.
+  const canChoose = !isPro && awards.length > FREE_CAP;
+
+  if (awards.length === 0) {
+    return (
+      <div className="acct-card">
+        <h3 style={{ marginTop: 0 }}>Your awards on Kudos</h3>
+        <p className="muted">
+          No awards yet. Add your first one and it will appear on your Kudos profile and website widget once we've
+          checked it, usually within a day.
+        </p>
+        {addButton}
+      </div>
+    );
+  }
 
   return (
     <div className="acct-card">
@@ -809,47 +829,41 @@ function AwardsTab({ sb, embed, setEmbed, isPro, awards, agent, awardFormUrl }) 
           <p className="muted small" style={{ margin: '4px 0 0' }}>
             {isPro
               ? 'Kudos Pro: every award appears on your widget and profile.'
-              : `Tick the ${FREE_CAP} awards to show on your website. If you don't choose, your latest ${FREE_CAP} are shown.`}
+              : canChoose
+                ? `Tick up to ${FREE_CAP} awards to show on your website widget. If you don't choose, we'll show your latest ${FREE_CAP}.`
+                : 'All your awards show on your website widget.'}
           </p>
         </div>
-        <a className="btn btn-gold" href={addUrl} target="_blank" rel="noopener">
-          + Add an award
-        </a>
+        {addButton}
       </div>
 
-      {awards.length === 0 ? (
-        <p className="muted">
-          No awards yet. Add your first one: AgentBee checks every award before it appears, usually within a day.
-        </p>
-      ) : (
-        <ul className="acct-awards">
-          {awards.map((a) => {
-            const on = !isPro && shown.has(a.award_id);
-            return (
-              <li key={a.award_id} className={on ? 'on' : ''}>
-                {!isPro && (
-                  <input
-                    type="checkbox"
-                    checked={chosen.includes(a.award_id)}
-                    onChange={() => toggle(a.award_id)}
-                    aria-label={`Show ${a.award_title} on my widget`}
-                  />
-                )}
-                <div>
-                  <strong>{a.award_title}</strong>
-                  <div className="muted small">
-                    {a.issuer_name}
-                    {a.issuer_type === 'aggregator' ? ' (agent aggregator)' : ''}
-                    {a.award_date ? ` · ${a.award_date.slice(0, 4)}` : ''}
-                  </div>
+      <ul className="acct-awards">
+        {awards.map((a) => {
+          const on = canChoose && shown.has(a.award_id);
+          return (
+            <li key={a.award_id} className={on ? 'on' : ''}>
+              {canChoose && (
+                <input
+                  type="checkbox"
+                  checked={chosen.includes(a.award_id)}
+                  onChange={() => toggle(a.award_id)}
+                  aria-label={`Show ${a.award_title} on my widget`}
+                />
+              )}
+              <div>
+                <strong>{a.award_title}</strong>
+                <div className="muted small">
+                  {a.issuer_name}
+                  {a.issuer_type === 'aggregator' ? ' (agent aggregator)' : ''}
+                  {a.award_date ? ` · ${a.award_date.slice(0, 4)}` : ''}
                 </div>
-              </li>
-            );
-          })}
-        </ul>
-      )}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
 
-      {!isPro && awards.length > 0 && (
+      {canChoose && (
         <>
           <button className="btn btn-blue" disabled={!dirty || saving} onClick={save}>
             {saving ? 'Saving…' : dirty ? 'Save choice' : 'Saved'}
@@ -858,7 +872,7 @@ function AwardsTab({ sb, embed, setEmbed, isPro, awards, agent, awardFormUrl }) 
         </>
       )}
       <p className="small muted" style={{ marginTop: 16 }}>
-        New awards are checked by AgentBee before they appear, usually within a day.
+        We check new awards before they appear, usually within a day.
       </p>
     </div>
   );
