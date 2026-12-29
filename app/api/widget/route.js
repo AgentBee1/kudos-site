@@ -101,9 +101,9 @@ export async function GET(req) {
     return json({ error: 'This Kudos widget is not enabled for this website.' }, 403, origin);
   }
 
-  // Kudos pages may show the Pro version as a preview (e.g. the upgrade screen).
-  const previewPro = host === KUDOS_HOST && url.searchParams.get('preview') === 'pro';
-  const isPro = Boolean(embed.is_pro) || previewPro;
+  // Kudos pages may preview either plan (the upgrade screen, and the admin "View as" page).
+  const preview = host === KUDOS_HOST ? url.searchParams.get('preview') : null;
+  const isPro = preview === 'pro' || (Boolean(embed.is_pro) && preview !== 'free');
 
   const all = (await getAwards()).filter((a) => a.agent_id === embed.agent_id);
   let shown = all;

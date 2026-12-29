@@ -176,7 +176,8 @@
     });
   }
 
-  var preview = script.getAttribute('data-preview') === 'pro' ? '&preview=pro' : '';
+  var plan = script.getAttribute('data-preview');
+  var preview = plan === 'pro' || plan === 'free' ? '&preview=' + plan : '';
   fetch(BASE + '/api/widget?key=' + encodeURIComponent(KEY) + preview)
     .then(function (r) {
       return r.json().then(function (d) {

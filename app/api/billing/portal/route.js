@@ -8,7 +8,7 @@ export async function POST(req) {
     const auth = await ownerAccount(req);
     if (auth.error) return Response.json({ error: auth.error }, { status: auth.status });
     if (!auth.account.stripe_customer_id) {
-      return Response.json({ error: 'There is no billing account yet.' }, { status: 404 });
+      return Response.json({ error: 'Your plan is paid by invoice. Email admin@agentbee.net to make changes.' }, { status: 404 });
     }
     const session = await getStripe().billingPortal.sessions.create({
       customer: auth.account.stripe_customer_id,

@@ -5,7 +5,7 @@ import { createClient } from '@supabase/supabase-js';
 import EmbedPreview from '../../embed-preview';
 
 let client;
-function getClient(url, key) {
+export function getClient(url, key) {
   if (!client) {
     client = createClient(url, key, {
       auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'implicit' }
@@ -79,20 +79,36 @@ export default function AccountApp({ supabaseUrl, supabaseKey, siteUrl, awardFor
         <SignIn sb={sb} />
       ) : !account ? (
         !error && <p className="muted">Loading your account…</p>
-      ) : status === 'approved' && account.agent ? (
-        <Dashboard sb={sb} account={account} setAccount={setAccount} siteUrl={siteUrl} awardFormUrl={awardFormUrl} billing={billing} />
-      ) : status === 'pending' ? (
-        <Pending sb={sb} account={account} setAccount={setAccount} />
       ) : (
-        <Claim sb={sb} account={account} setAccount={setAccount} />
+        <AccountScreen sb={sb} account={account} setAccount={setAccount} siteUrl={siteUrl} awardFormUrl={awardFormUrl} billing={billing} />
       )}
     </main>
   );
 }
 
+// The screen for an account's current state. Also used by the admin "View as" page, which passes a
+// view-only client (sb.viewOnly) and the plan to preview.
+export function AccountScreen({ sb, account, setAccount, siteUrl, awardFormUrl, billing, previewPlan }) {
+  if (account.claim_status === 'approved' && account.agent) {
+    return (
+      <Dashboard
+        sb={sb}
+        account={account}
+        setAccount={setAccount}
+        siteUrl={siteUrl}
+        awardFormUrl={awardFormUrl}
+        billing={billing}
+        previewPlan={previewPlan}
+      />
+    );
+  }
+  if (account.claim_status === 'pending') return <Pending sb={sb} account={account} setAccount={setAccount} />;
+  return <Claim sb={sb} account={account} setAccount={setAccount} />;
+}
+
 /* ---------------------------------------------------------------- Sign in */
 
-function SignIn({ sb }) {
+export function SignIn({ sb, admin }) {
   const [email, setEmail] = useState('');
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
@@ -105,7 +121,7 @@ function SignIn({ sb }) {
     setBusy(true);
     const { error: err } = await sb.auth.signInWithOtp({
       email: email.trim(),
-      options: { emailRedirectTo: `${window.location.origin}/account${window.location.search}`, shouldCreateUser: true }
+      options: { emailRedirectTo: `${window.location.origin}${admin ? '/admin' : '/account'}${window.location.search}`, shouldCreateUser: true }
     });
     setBusy(false);
     if (err) setError(err.message);
@@ -123,6 +139,23 @@ function SignIn({ sb }) {
         <button className="btn btn-ghost" onClick={() => setSent(false)}>
           Use a different email
         </button>
+      </div>
+    );
+  }
+
+  if (admin) {
+    return (
+      <div className="acct-card acct-narrow">
+        <h2>Sign in</h2>
+        <p className="muted">Enter your admin email and we'll send you a sign-in link.</p>
+        <form onSubmit={submit} className="acct-form">
+          <label htmlFor="email">Admin email</label>
+          <input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" required />
+          <button className="btn btn-gold btn-lg" disabled={busy}>
+            {busy ? 'Sending…' : 'Email me a sign-in link'}
+          </button>
+          {error && <p className="acct-error">{error}</p>}
+        </form>
       </div>
     );
   }
@@ -378,9 +411,11 @@ function Pending({ sb, account, setAccount }) {
       name = JSON.parse(account.claim_note).new_agency;
     } catch {}
   }
+  const [cancelError, setCancelError] = useState('');
   const cancel = async () => {
     const { data, error } = await sb.rpc('kudos_cancel_claim');
-    if (!error) setAccount(data);
+    if (error) setCancelError(error.message);
+    else setAccount(data);
   };
   return (
     <div className="acct-card acct-narrow">
@@ -396,13 +431,14 @@ function Pending({ sb, account, setAccount }) {
       <button className="btn btn-ghost" onClick={cancel}>
         Cancel and choose a different agency
       </button>
+      {cancelError && <p className="acct-error">{cancelError}</p>}
     </div>
   );
 }
 
 /* ---------------------------------------------------------------- Dashboard */
 
-function Dashboard({ sb, account, setAccount, siteUrl, awardFormUrl, billing }) {
+function Dashboard({ sb, account, setAccount, siteUrl, awardFormUrl, billing, previewPlan }) {
   const params = typeof window === 'undefined' ? new URLSearchParams() : new URLSearchParams(window.location.search);
   const upgraded = params.get('upgraded') === '1';
   const [tab, setTab] = useState(upgraded ? 'plan' : ['awards', 'team', 'plan'].includes(params.get('tab')) ? params.get('tab') : 'widget');
@@ -459,7 +495,7 @@ function Dashboard({ sb, account, setAccount, siteUrl, awardFormUrl, billing }) 
       {!account.embed ? (
         <p className="acct-note">Your widget is being set up. Please refresh in a moment.</p>
       ) : tab === 'widget' ? (
-        <WidgetTab sb={sb} embed={account.embed} setEmbed={setEmbed} isPro={isPro} siteUrl={siteUrl} awards={awards} />
+        <WidgetTab sb={sb} embed={account.embed} setEmbed={setEmbed} isPro={isPro} siteUrl={siteUrl} awards={awards} previewPlan={previewPlan} />
       ) : tab === 'awards' ? (
         <AwardsTab
           sb={sb}
@@ -497,7 +533,7 @@ function parseDomains(text) {
   ];
 }
 
-function WidgetTab({ sb, embed, setEmbed, isPro, siteUrl, awards }) {
+function WidgetTab({ sb, embed, setEmbed, isPro, siteUrl, awards, previewPlan }) {
   const [layout, setLayout] = useState(embed.layout);
   const [theme, setTheme] = useState(embed.theme);
   const [accent, setAccent] = useState(embed.accent);
@@ -642,7 +678,7 @@ function WidgetTab({ sb, embed, setEmbed, isPro, siteUrl, awards }) {
             layout={layout}
             theme={theme}
             accent={previewAccent}
-            preview={showPro ? 'pro' : undefined}
+            preview={showPro ? 'pro' : previewPlan}
           />
         </DeviceFrame>
 
@@ -839,6 +875,7 @@ function PlanTab({ sb, isPro, agent, isOwner, upgraded, billing }) {
 
   const go = async (path, body, key) => {
     setError('');
+    if (sb.viewOnly) return setError(sb.viewOnly);
     setBusy(key);
     const { data } = await sb.auth.getSession();
     const res = await fetch(path, {
