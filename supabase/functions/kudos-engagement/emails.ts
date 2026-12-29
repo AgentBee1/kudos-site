@@ -6,7 +6,7 @@ const ACCOUNT = `${SITE}/account`;
 
 export type Due = {
   account_id: string; kind: string; period: string; email: string; agency: string | null; embed_key: string | null;
-  is_pro: boolean; awards: number; views: number; clicks: number; new_awards: number; month_label: string;
+  is_pro: boolean; awards: number; views: number; clicks: number; new_awards: number; month_label: string; blocked_domain: string | null;
 };
 export type Email = { subject: string; html: string; text: string };
 
@@ -74,6 +74,19 @@ ${button(awardsUrl, 'Add an award')}
         `${agency} still has no awards on Kudos, so there's nothing to show on your profile or website yet.\n\nAdding one is a short form: the award's name, who gave it to you, and a link or photo. Awards from previous years count too.\n\nAdd an award: ${awardsUrl}\n\nThis is our last reminder about adding a first award.`,
       );
 
+    case 'widget_blocked': {
+      const site = d.blocked_domain ?? 'your website';
+      return build(
+        "Your awards widget isn't showing on your website",
+        manage,
+        `<p>The awards widget for ${b} has been added to <strong>${esc(site)}</strong>, but it isn't showing there because that website isn't on your allowed list.</p>
+<p>To fix it, open your Kudos account, add the website under "Your website" on the Widget tab, and save. You don't need to change the code on your site.</p>
+${button(ACCOUNT, 'Update allowed websites')}
+<p>Not your website? You can ignore this email, and the widget will stay blocked there.</p>`,
+        `The awards widget for ${agency} has been added to ${site}, but it isn't showing there because that website isn't on your allowed list.\n\nTo fix it, open your Kudos account, add the website under "Your website" on the Widget tab, and save. You don't need to change the code on your site.\n\nUpdate allowed websites: ${ACCOUNT}\n\nNot your website? You can ignore this email, and the widget will stay blocked there.`,
+      );
+    }
+
     case 'no_widget': {
       const snippet = `<script src="${SITE}/embed.js" data-key="${d.embed_key}" async></script>`;
       return build(
@@ -125,13 +138,14 @@ ${button(awardsUrl, 'Add an award')}`,
 // One made-up example of each, for test sends and previews.
 const base = {
   account_id: '', period: '', email: '', agency: 'Example Education', embed_key: 'kd_example12345',
-  is_pro: false, awards: 0, views: 0, clicks: 0, new_awards: 0, month_label: 'December 2026',
+  is_pro: false, awards: 0, views: 0, clicks: 0, new_awards: 0, month_label: 'December 2026', blocked_domain: null,
 };
 export const SAMPLES: Due[] = [
   { ...base, kind: 'no_agency', agency: null },
   { ...base, kind: 'no_awards_1' },
   { ...base, kind: 'no_awards_2' },
   { ...base, kind: 'no_widget', awards: 4 },
+  { ...base, kind: 'widget_blocked', awards: 4, blocked_domain: 'example.com' },
   { ...base, kind: 'monthly', awards: 7, views: 1240, clicks: 38, new_awards: 1 },
   { ...base, kind: 'yearly', awards: 4 },
 ];

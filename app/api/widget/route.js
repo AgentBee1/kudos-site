@@ -98,6 +98,8 @@ export async function GET(req) {
 
   const host = requestingHost(req);
   if (!isAllowed(host, embed.allowed_domains)) {
+    // Recorded so the agent can be told their widget is on a site they haven't allowed.
+    if (host) await rpc('kudos_widget_log', { p_key: key, p_event: 'blocked', p_domain: host }).catch(() => {});
     return json({ error: 'This Kudos widget is not enabled for this website.' }, 403, origin);
   }
 
