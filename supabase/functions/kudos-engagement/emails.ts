@@ -8,7 +8,9 @@ export type Due = {
   account_id: string; kind: string; period: string; email: string; agency: string | null; embed_key: string | null;
   is_pro: boolean; awards: number; views: number; clicks: number; new_awards: number; month_label: string; blocked_domain: string | null;
   profile_visits: number; award_visits: number;
+  recent?: Award[]; // the agency's latest awards, for share_awards
 };
+export type Award = { award_title: string; award_slug: string; issuer_name: string | null; agent_slug: string };
 export type Email = { subject: string; html: string; text: string };
 
 const esc = (t: unknown) =>
@@ -19,6 +21,17 @@ const button = (href: string, label: string) =>
   `<p style="margin:24px 0;"><a href="${href}" style="background:#e0a83a;color:#fff;padding:12px 22px;text-decoration:none;border-radius:8px;font-weight:bold;display:inline-block;">${esc(label)}</a></p>`;
 const code = (s: string) =>
   `<pre style="background:#0f172a;color:#e2e8f0;padding:12px 14px;border-radius:8px;font-size:12px;white-space:pre-wrap;word-break:break-all;">${esc(s)}</pre>`;
+
+// Links that open LinkedIn, Facebook or WhatsApp ready to post.
+const shareLinks = (url: string, message: string): [string, string][] => [
+  ['LinkedIn', `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(url)}`],
+  ['Facebook', `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}`],
+  ['WhatsApp', `https://wa.me/?text=${encodeURIComponent(`${message}: ${url}`)}`],
+];
+const shareRow = (url: string, message: string) =>
+  `<p style="margin:8px 0 0;">${shareLinks(url, message)
+    .map(([l, h]) => `<a href="${esc(h)}" style="border:1px solid #cfd8e6;color:#1f2430;padding:7px 13px;margin:0 6px 6px 0;text-decoration:none;border-radius:8px;font-size:13px;font-weight:bold;display:inline-block;">${l}</a>`)
+    .join('')}</p>`;
 
 function build(subject: string, why: string, body: string, text: string): Email {
   const html = `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.55;color:#1f2430;max-width:560px;">
@@ -103,6 +116,32 @@ ${button(ACCOUNT, 'Preview your widget')}
       );
     }
 
+    case 'share_awards': {
+      const recent = d.recent ?? [];
+      const profile = `${SITE}/agent/${recent[0]?.agent_slug ?? ''}`;
+      const profileMsg = `See ${agency}'s awards and recognition on Kudos by AgentBee`;
+      const items = recent.map((a) => ({
+        title: a.award_title,
+        issuer: a.issuer_name ?? '',
+        url: `${SITE}/award/${a.award_slug}`,
+        msg: `${agency} received ${a.award_title}${a.issuer_name ? ` from ${a.issuer_name}` : ''}`,
+      }));
+      return build(
+        `Share ${agency}'s awards`,
+        manage,
+        `<p>Every award you add to Kudos gets its own page, and ${b} has a profile that brings them together. Both are ready to share with students and partners.</p>
+<div style="background:#f7f8fb;border-radius:10px;padding:14px 16px;margin:18px 0;">
+<strong>Your profile</strong><br><a href="${profile}" style="color:#b45309;">${profile.replace('https://', '')}</a>
+${shareRow(profile, profileMsg)}
+<p style="margin:6px 0 0;color:#6b7280;font-size:13px;">Copy the link into your Instagram bio or email signature too.</p>
+</div>
+<p style="margin-bottom:0;"><strong>${items.length > 1 ? 'Or share one award' : 'Or share your award'}</strong></p>
+${items.map((i) => `<div style="border-bottom:1px solid #eee;padding:12px 0;"><a href="${i.url}" style="color:#1f2430;font-weight:bold;">${esc(i.title)}</a><br><span style="color:#6b7280;font-size:13px;">${esc(i.issuer)}</span>${shareRow(i.url, i.msg)}</div>`).join('\n')}
+${button(`${ACCOUNT}?tab=share`, d.awards > items.length ? `Share any of your ${d.awards} awards` : 'Open your Share page')}`,
+        `Every award you add to Kudos gets its own page, and ${agency} has a profile that brings them together. Both are ready to share with students and partners.\n\nYour profile: ${profile}\n\n${items.map((i) => `${i.title}${i.issuer ? ` (${i.issuer})` : ''}: ${i.url}`).join('\n')}\n\nShare buttons for LinkedIn, Facebook and WhatsApp: ${ACCOUNT}?tab=share`,
+      );
+    }
+
     case 'monthly': {
       const rows: [string, number][] = [];
       if (d.views > 0) rows.push(['Widget views', d.views], ['Clicks on your awards', d.clicks]);
@@ -150,6 +189,11 @@ export const SAMPLES: Due[] = [
   { ...base, kind: 'no_awards_2' },
   { ...base, kind: 'no_widget', awards: 4 },
   { ...base, kind: 'widget_blocked', awards: 4, blocked_domain: 'example.com' },
+  { ...base, kind: 'share_awards', awards: 5, recent: [
+    { award_title: 'Partner of the Year 2026', award_slug: 'example-education-partner-of-the-year-2026-000000', issuer_name: 'Example University', agent_slug: 'example-education' },
+    { award_title: 'Top Recruitment Partner', award_slug: 'example-education-top-recruitment-partner-000000', issuer_name: 'Sample College', agent_slug: 'example-education' },
+    { award_title: 'Rising Star', award_slug: 'example-education-rising-star-000000', issuer_name: 'Example Institute', agent_slug: 'example-education' },
+  ] },
   { ...base, kind: 'monthly', awards: 7, views: 1240, clicks: 38, new_awards: 1, profile_visits: 86, award_visits: 41 },
   { ...base, kind: 'yearly', awards: 4 },
 ];

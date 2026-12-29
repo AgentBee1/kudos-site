@@ -82,6 +82,16 @@ Deno.serve(async (req) => {
     if (error) throw error;
     const due = (data ?? []) as Due[];
 
+    // Sharing email: add the agency's latest three awards.
+    for (const d of due.filter((x) => x.kind === 'share_awards')) {
+      const { data: acc } = await sb.from('kudos_accounts').select('agent_id').eq('id', d.account_id).single();
+      const { data: recent, error: awardsError } = await sb.from('kudos_awards_public')
+        .select('award_title, award_slug, issuer_name, agent_slug')
+        .eq('agent_id', acc?.agent_id).order('award_date', { ascending: false }).limit(3);
+      if (awardsError) throw awardsError;
+      d.recent = recent ?? [];
+    }
+
     if (!live) {
       return Response.json({ mode: 'dry_run', due: due.map((d) => ({ to: d.email, agency: d.agency, kind: d.kind, subject: render(d).subject })) });
     }

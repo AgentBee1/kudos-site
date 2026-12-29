@@ -94,7 +94,11 @@ export function AgentRow({ agent, target, open = false }) {
           <AwardRow key={a.award_id} award={a} target={target} />
         ))}
         <div className="row-foot">
-          {hidden > 0 ? (
+          {hidden > 0 && agent.isClaimed ? (
+            <span className="muted">
+              Showing the {agent.visible.length} most recent of {agent.total} awards.
+            </span>
+          ) : hidden > 0 ? (
             <span className="lock agent-cta">
               🔒 Showing {agent.visible.length} of {agent.total} awards. {PAID_TIER_NAME} agents display their full
               award history.{' '}

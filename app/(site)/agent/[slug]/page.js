@@ -65,7 +65,14 @@ export default async function AgentPage({ params }) {
           {agent.visible.map((a) => (
             <AwardRow key={a.award_id} award={a} />
           ))}
-          {hidden > 0 && (
+          {hidden > 0 && agent.isClaimed && (
+            <div className="row-foot">
+              <span className="muted">
+                Showing the {agent.visible.length} most recent of {agent.total} awards.
+              </span>
+            </div>
+          )}
+          {hidden > 0 && !agent.isClaimed && (
             <div className="row-foot">
               <span className="lock agent-cta">
                 🔒 Showing {agent.visible.length} of {agent.total} awards. {PAID_TIER_NAME} agents display their full
@@ -79,7 +86,7 @@ export default async function AgentPage({ params }) {
           )}
         </div>
 
-        {!agent.isClient && (
+        {!agent.isClient && !agent.isClaimed && (
           <div className="callout agent-cta">
             <p>
               <strong>Is this your agency?</strong> Claim your Kudos profile

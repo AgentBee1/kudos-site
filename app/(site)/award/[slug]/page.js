@@ -161,7 +161,7 @@ export default async function AwardPage({ params }) {
           )}
         </div>
 
-        {!agent.isClient && (
+        {!agent.isClient && !agent.isClaimed && (
           <div className="callout agent-cta">
             <p>
               <strong>Is this your agency?</strong> Claim your Kudos profile
