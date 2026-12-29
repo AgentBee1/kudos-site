@@ -159,8 +159,8 @@ ${button(`${ACCOUNT}?tab=share`, d.awards > items.length ? `Share any of your ${
           .join('')}</table>
 ${more ? `<p>Your widget shows 3 of your ${d.awards} awards. <a href="${proUrl}" style="color:#b45309;">Kudos Pro</a> shows all of them.</p>` : ''}
 ${button(`${ACCOUNT}?tab=share`, 'Share your awards')}
-<p>Won something recently? <a href="${awardsUrl}" style="color:#b45309;">Add it to your profile</a>.</p>`,
-        `Here's how ${agency} did on Kudos in ${d.month_label}:\n\n${rows.map(([l, n]) => `${l}: ${n.toLocaleString('en-AU')}`).join('\n')}\n${more ? `\nYour widget shows 3 of your ${d.awards} awards. Kudos Pro shows all of them: ${proUrl}\n` : ''}\nShare your awards: ${ACCOUNT}?tab=share\nWon something recently? Add it: ${awardsUrl}`,
+<p>Won an award recently? <a href="${awardsUrl}" style="color:#b45309;">Add it to your profile</a>.</p>`,
+        `Here's how ${agency} did on Kudos in ${d.month_label}:\n\n${rows.map(([l, n]) => `${l}: ${n.toLocaleString('en-AU')}`).join('\n')}\n${more ? `\nYour widget shows 3 of your ${d.awards} awards. Kudos Pro shows all of them: ${proUrl}\n` : ''}\nShare your awards: ${ACCOUNT}?tab=share\nWon an award recently? Add it: ${awardsUrl}`,
       );
     }
 
