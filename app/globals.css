@@ -222,6 +222,20 @@ body:has(.embed) { background: transparent; }
 .acct-awards li:first-child { border-top: 0; }
 .acct-awards li > div { flex: 1; min-width: 0; }
 .acct-awards li.on { background: #fffaf0; }
+.acct-tools { display: flex; gap: 8px; flex-wrap: wrap; }
+.acct-tools input { flex: 1 1 240px; width: auto !important; min-width: 0; }
+.acct-tools select { font: inherit; padding: 9px 10px; border: 1px solid #cfd8e6; border-radius: 9px; background: #fff; color: var(--ink); max-width: 100%; }
+.acct-count { display: flex; gap: 10px; margin: 8px 0; }
+.acct-none { border: 1px solid var(--line); border-radius: 12px; padding: 22px 14px; margin: 0 0 14px; text-align: center; }
+.acct-tag { flex: none; background: #fdf3dd; color: #7a5209; font-weight: 700; font-size: 0.78rem; padding: 3px 10px; border-radius: 999px; }
+.acct-tag.waiting { background: #e8f1fe; color: var(--blue-dark); }
+/* Stays in view on long lists, so ticks further up can be saved from anywhere. */
+.acct-save { position: sticky; bottom: 0; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; background: #fff; padding: 10px 0; }
+@media (max-width: 560px) {
+  .acct-tools select { flex: 1 1 130px; min-width: 0; }
+  .acct-awards li { flex-wrap: wrap; }
+  .acct-awards li > div { flex: 1 1 180px; }
+}
 .acct-share { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .acct-share .btn { padding: 7px 12px; font-size: 0.88rem; }
 .acct-share-url { flex: 1 1 100%; background: #eef2f8; border-radius: 8px; padding: 9px 12px; font-size: 0.88rem; word-break: break-all; }

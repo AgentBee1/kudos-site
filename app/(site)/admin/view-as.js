@@ -6,7 +6,7 @@ import { AccountScreen } from '../account/account-app';
 const VIEW_ONLY = 'View only: nothing was changed.';
 
 // Stands in for the signed-in agent's database client: returns their data, refuses every change.
-function viewOnlyClient(sb, data) {
+function viewOnlyClient(sb, data, accountId) {
   const refused = { data: null, error: { message: VIEW_ONLY } };
   const chain = (result) => {
     const c = { then: (ok, bad) => Promise.resolve(result).then(ok, bad) };
@@ -19,6 +19,7 @@ function viewOnlyClient(sb, data) {
     rpc: async (fn, args) => {
       if (fn === 'kudos_my_account') return { data: data.account, error: null };
       if (fn === 'kudos_team') return { data: data.team, error: null };
+      if (fn === 'kudos_pending_awards') return sb.rpc(fn, { p_account: accountId });
       if (fn === 'kudos_suggest_agents') return { data: [], error: null };
       if (fn === 'kudos_search_agents' || fn === 'kudos_agent_by_slug') return sb.rpc(fn, args);
       return refused;
@@ -54,7 +55,7 @@ export default function ViewAs({ sb, accountId, siteUrl, awardFormUrl, billing, 
     };
   }, [sb, accountId]);
 
-  const client = useMemo(() => (data ? viewOnlyClient(sb, data) : null), [sb, data]);
+  const client = useMemo(() => (data ? viewOnlyClient(sb, data, accountId) : null), [sb, data, accountId]);
   const real = data?.account.agent?.is_pro ? 'pro' : 'free';
   const account = useMemo(() => {
     if (!data) return null;

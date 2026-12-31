@@ -16,6 +16,8 @@ export function getClient(url, key) {
 
 const LAUNCH_PRICE = 'US$79/month or US$790/year (plus GST in Australia)';
 const FREE_CAP = 3;
+// Search, sort and filter only appear once the list is long enough to need them.
+const LIST_TOOLS_FROM = 9;
 
 export default function AccountApp({ supabaseUrl, supabaseKey, siteUrl, awardFormUrl, billing }) {
   // Created in the browser only (the server render just shows "Loading…").
@@ -458,15 +460,28 @@ function Dashboard({ sb, account, setAccount, siteUrl, awardFormUrl, billing, pr
     return () => clearInterval(t);
   }, [upgraded]); // eslint-disable-line react-hooks/exhaustive-deps
   const [awards, setAwards] = useState(null);
+  const [pending, setPending] = useState([]);
   const agent = account.agent;
   const isPro = Boolean(agent.is_pro);
 
+  // Loads again when they come back to this page, e.g. after adding an award in another browser tab.
   useEffect(() => {
-    sb.from('kudos_awards_public')
-      .select('award_id,award_title,issuer_name,issuer_type,award_date,award_slug')
-      .eq('agent_id', agent.id)
-      .order('award_date', { ascending: false })
-      .then(({ data }) => setAwards(data || []));
+    let live = true;
+    const load = () => {
+      sb.from('kudos_awards_public')
+        .select('award_id,award_title,issuer_name,issuer_type,award_date,award_slug,created_at')
+        .eq('agent_id', agent.id)
+        .order('award_date', { ascending: false })
+        .then(({ data }) => live && setAwards((old) => data || old || []));
+      sb.rpc('kudos_pending_awards').then(({ data }) => live && Array.isArray(data) && setPending(data));
+    };
+    const onShow = () => document.visibilityState === 'visible' && load();
+    load();
+    document.addEventListener('visibilitychange', onShow);
+    return () => {
+      live = false;
+      document.removeEventListener('visibilitychange', onShow);
+    };
   }, [sb, agent.id]);
 
   const setEmbed = (embed) => setAccount({ ...account, embed });
@@ -507,6 +522,7 @@ function Dashboard({ sb, account, setAccount, siteUrl, awardFormUrl, billing, pr
           setEmbed={setEmbed}
           isPro={isPro}
           awards={awards}
+          pending={pending}
           agent={agent}
           awardFormUrl={awardFormUrl}
         />
@@ -764,17 +780,33 @@ function DeviceFrame({ device, domain, children }) {
   );
 }
 
-function AwardsTab({ sb, embed, setEmbed, isPro, awards, agent, awardFormUrl }) {
+const byText = (a, b) => (a || '').localeCompare(b || '', 'en', { sensitivity: 'base' });
+const byDateDesc = (a, b) => (b.award_date || '').localeCompare(a.award_date || '');
+const AWARD_SORTS = {
+  newest: ['Newest award first', byDateDesc],
+  oldest: ['Oldest award first', (a, b) => byDateDesc(b, a)],
+  added: ['Recently added', (a, b) => (b.created_at || '').localeCompare(a.created_at || '')],
+  issuer: ['Institution A–Z', (a, b) => byText(a.issuer_name, b.issuer_name) || byDateDesc(a, b)]
+};
+// Ignores case and accents, so "montreal" finds "Université de Montréal".
+const plain = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+function AwardsTab({ sb, embed, setEmbed, isPro, awards, pending = [], agent, awardFormUrl }) {
+  const [q, setQ] = useState('');
+  const [sort, setSort] = useState('newest');
+  const [year, setYear] = useState('');
+  const [show, setShow] = useState('');
   const [featured, setFeatured] = useState(embed.featured_award_ids || []);
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState('');
 
   if (!awards) return <p className="muted">Loading awards…</p>;
 
-  // What the free widget shows: chosen awards first, topped up with the latest.
   const chosen = featured.filter((id) => awards.some((a) => a.award_id === id));
-  const shown = new Set(
-    [...chosen, ...awards.map((a) => a.award_id).filter((id) => !chosen.includes(id))].slice(0, FREE_CAP)
+  // What the free widget shows right now: the saved choice, topped up with the latest.
+  const savedIds = (embed.featured_award_ids || []).filter((id) => awards.some((a) => a.award_id === id));
+  const onWidget = new Set(
+    [...savedIds, ...awards.map((a) => a.award_id).filter((id) => !savedIds.includes(id))].slice(0, FREE_CAP)
   );
 
   const toggle = (id) => {
@@ -808,7 +840,28 @@ function AwardsTab({ sb, embed, setEmbed, isPro, awards, agent, awardFormUrl }) 
   // Free agencies only have something to choose once they have more awards than the widget shows.
   const canChoose = !isPro && awards.length > FREE_CAP;
 
-  if (awards.length === 0) {
+  // Anything reviewed since the last load is already in `awards`.
+  const waiting = pending.filter((p) => !awards.some((a) => a.award_id === p.award_id)).map((p) => ({ ...p, waiting: true }));
+  const all = [...waiting, ...awards];
+  const hasTools = all.length >= LIST_TOOLS_FROM;
+  const years = [...new Set(all.map((a) => a.award_date?.slice(0, 4)).filter(Boolean))].sort().reverse();
+  const words = plain(q).split(/\s+/).filter(Boolean);
+  const matches = (a) =>
+    words.every((w) => plain(`${a.award_title} ${a.issuer_name || ''}`).includes(w)) &&
+    (!year || a.award_date?.startsWith(year)) &&
+    (!show || (show === 'waiting' ? a.waiting : canChoose && onWidget.has(a.award_id)));
+  // Awards waiting for review stay on top whatever the order, so a new submission is easy to spot.
+  const rows = (hasTools ? all.filter(matches) : all).sort(
+    (a, b) => Boolean(b.waiting) - Boolean(a.waiting) || AWARD_SORTS[hasTools ? sort : 'newest'][1](a, b)
+  );
+  const filtered = hasTools && Boolean(words.length || year || show);
+  const clear = () => {
+    setQ('');
+    setYear('');
+    setShow('');
+  };
+
+  if (all.length === 0) {
     return (
       <div className="acct-card">
         <h3 style={{ marginTop: 0 }}>Your awards on Kudos</h3>
@@ -831,45 +884,111 @@ function AwardsTab({ sb, embed, setEmbed, isPro, awards, agent, awardFormUrl }) 
               ? 'Kudos Pro: every award appears on your widget and profile.'
               : canChoose
                 ? `Tick up to ${FREE_CAP} awards to show on your website widget. If you don't choose, we'll show your latest ${FREE_CAP}.`
-                : 'All your awards show on your website widget.'}
+                : awards.length
+                  ? 'All your awards show on your website widget.'
+                  : "Your awards will show on your website widget once we've checked them."}
           </p>
         </div>
         {addButton}
       </div>
 
-      <ul className="acct-awards">
-        {awards.map((a) => {
-          const on = canChoose && shown.has(a.award_id);
-          return (
-            <li key={a.award_id} className={on ? 'on' : ''}>
-              {canChoose && (
-                <input
-                  type="checkbox"
-                  checked={chosen.includes(a.award_id)}
-                  onChange={() => toggle(a.award_id)}
-                  aria-label={`Show ${a.award_title} on my widget`}
-                />
-              )}
-              <div>
-                <strong>{a.award_title}</strong>
-                <div className="muted small">
-                  {a.issuer_name}
-                  {a.issuer_type === 'aggregator' ? ' (agent aggregator)' : ''}
-                  {a.award_date ? ` · ${a.award_date.slice(0, 4)}` : ''}
+      {hasTools && (
+        <>
+          <div className="acct-tools">
+            <input
+              type="search"
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder="Search by award or institution"
+              aria-label="Search your awards by award or institution"
+            />
+            <select value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Sort awards">
+              {Object.entries(AWARD_SORTS).map(([id, [label]]) => (
+                <option key={id} value={id}>
+                  {label}
+                </option>
+              ))}
+            </select>
+            {(years.length > 1 || year) && (
+              <select value={year} onChange={(e) => setYear(e.target.value)} aria-label="Filter by year">
+                <option value="">All years</option>
+                {years.map((y) => (
+                  <option key={y}>{y}</option>
+                ))}
+              </select>
+            )}
+            {(canChoose || waiting.length > 0 || show) && (
+              <select value={show} onChange={(e) => setShow(e.target.value)} aria-label="Filter by status">
+                <option value="">All awards</option>
+                {(canChoose || show === 'widget') && <option value="widget">On your widget</option>}
+                {(waiting.length > 0 || show === 'waiting') && <option value="waiting">Pending review</option>}
+              </select>
+            )}
+          </div>
+          <p className="small muted acct-count" role="status">
+            {filtered ? `Showing ${rows.length} of ${all.length} awards` : `${all.length} awards`}
+            {filtered && (
+              <button className="acct-link" onClick={clear}>
+                Clear
+              </button>
+            )}
+          </p>
+        </>
+      )}
+
+      {rows.length === 0 ? (
+        <p className="acct-none muted">
+          No awards match. If it isn't on Kudos yet, use “+ Add an award”.
+        </p>
+      ) : (
+        <ul className="acct-awards">
+          {rows.map((a) => {
+            const on = canChoose && onWidget.has(a.award_id);
+            return (
+              <li key={a.award_id} className={on ? 'on' : ''}>
+                {canChoose && (
+                  <input
+                    type="checkbox"
+                    checked={chosen.includes(a.award_id)}
+                    disabled={a.waiting}
+                    style={a.waiting ? { visibility: 'hidden' } : undefined}
+                    onChange={() => toggle(a.award_id)}
+                    aria-label={`Show ${a.award_title} on my widget`}
+                  />
+                )}
+                <div>
+                  <strong>{a.award_title}</strong>
+                  <div className="muted small">
+                    {[
+                      a.issuer_name && `${a.issuer_name}${a.issuer_type === 'aggregator' ? ' (agent aggregator)' : ''}`,
+                      a.award_date?.slice(0, 4)
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </div>
                 </div>
-              </div>
-            </li>
-          );
-        })}
-      </ul>
+                {a.waiting && <span className="acct-tag waiting">Pending review</span>}
+                {on && <span className="acct-tag">On your widget</span>}
+              </li>
+            );
+          })}
+        </ul>
+      )}
 
       {canChoose && (
-        <>
+        <div className="acct-save">
           <button className="btn btn-blue" disabled={!dirty || saving} onClick={save}>
             {saving ? 'Saving…' : dirty ? 'Save choice' : 'Saved'}
           </button>
-          {msg && <span className="small acct-msg" style={{ marginLeft: 12 }}>{msg}</span>}
-        </>
+          <span className="small muted">
+            {chosen.length} of {FREE_CAP} chosen
+          </span>
+          {msg && (
+            <span className="small acct-msg" role="status">
+              {msg}
+            </span>
+          )}
+        </div>
       )}
       <p className="small muted" style={{ marginTop: 16 }}>
         We check new awards before they appear, usually within a day.
